@@ -103,6 +103,7 @@ export function subscribe(callback) {
     .on("postgres_changes", { event: "*", schema: "public", table: "treatments" }, callback)
     .on("postgres_changes", { event: "*", schema: "public", table: "bookings" }, callback)
     .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, callback)
+    .on("postgres_changes", { event: "*", schema: "public", table: "offers" }, callback)
     .subscribe();
 
   return () => {
@@ -268,6 +269,70 @@ export async function addTreatment(treatment) {
 export async function deleteTreatment(id) {
   assertConfigured();
   const { error } = await supabase.from("treatments").delete().eq("id", id);
+  if (error) throw error;
+}
+
+// ---------- Special offers ----------
+
+function mapOfferRow(row) {
+  if (!row) return row;
+  return {
+    id: row.id,
+    name: row.name,
+    tag: row.tag,
+    was: row.was_price === null ? null : Number(row.was_price),
+    now: Number(row.now_price),
+    includes: Array.isArray(row.includes) ? row.includes : [],
+    image: row.image,
+    imageAlt: row.image_alt,
+    featured: row.featured,
+    active: row.active,
+    sortOrder: row.sort_order,
+  };
+}
+
+function toOfferDbPatch(offer) {
+  const map = { was: "was_price", now: "now_price", imageAlt: "image_alt", sortOrder: "sort_order" };
+  const dbPatch = {};
+  for (const [key, value] of Object.entries(offer)) dbPatch[map[key] || key] = value;
+  return dbPatch;
+}
+
+export async function getOffers() {
+  assertConfigured();
+  const { data, error } = await supabase.from("offers").select("*").order("sort_order").order("created_at");
+  if (error) throw error;
+  return (data || []).map(mapOfferRow);
+}
+
+export async function getActiveOffers() {
+  assertConfigured();
+  const { data, error } = await supabase
+    .from("offers")
+    .select("*")
+    .eq("active", true)
+    .order("sort_order")
+    .order("created_at");
+  if (error) throw error;
+  return (data || []).map(mapOfferRow);
+}
+
+export async function addOffer(offer) {
+  assertConfigured();
+  const id = `${slugify(offer.name || "offer")}-${Date.now().toString(36)}`;
+  const { error } = await supabase.from("offers").insert({ active: true, ...toOfferDbPatch(offer), id });
+  if (error) throw error;
+}
+
+export async function updateOffer(id, patch) {
+  assertConfigured();
+  const { error } = await supabase.from("offers").update(toOfferDbPatch(patch)).eq("id", id);
+  if (error) throw error;
+}
+
+export async function deleteOffer(id) {
+  assertConfigured();
+  const { error } = await supabase.from("offers").delete().eq("id", id);
   if (error) throw error;
 }
 

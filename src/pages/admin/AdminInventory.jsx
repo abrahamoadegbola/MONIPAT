@@ -116,7 +116,7 @@ export default function AdminInventory() {
       </div>
 
       <div className="bg-surface border border-outline-variant/30 rounded-xl overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="admin-table w-full text-sm">
           <thead>
             <tr className="text-left border-b border-outline-variant/30 font-label-caps text-label-caps text-outline uppercase">
               <th className="px-4 py-3">Product</th>
@@ -148,13 +148,13 @@ export default function AdminInventory() {
                     </div>
                   </div>
                 </td>
-                <td className="px-4 py-3 text-on-surface">AED {p.price}</td>
-                <td className="px-4 py-3">
+                <td data-label="Price (AED)" className="px-4 py-3 text-on-surface">AED {p.price}</td>
+                <td data-label="Stock" className="px-4 py-3">
                   <span className={(p.stock ?? 0) <= 5 ? "text-error font-medium" : "text-on-surface"}>
                     {p.stock ?? 0}
                   </span>
                 </td>
-                <td className="px-4 py-3">
+                <td data-label="Active" className="px-4 py-3">
                   <button
                     onClick={() => updateProduct(p.id, { active: !(p.active !== false) }).catch((err) => alert(err.message))}
                     className={`px-3 py-1 rounded text-xs font-label-caps uppercase tracking-wide ${
@@ -164,7 +164,7 @@ export default function AdminInventory() {
                     {p.active !== false ? "Active" : "Hidden"}
                   </button>
                 </td>
-                <td className="px-4 py-3">
+                <td data-label="Actions" className="px-4 py-3">
                   <div className="flex items-center gap-3">
                     <button onClick={() => openEdit(p)} className="text-primary hover:text-primary-container" title="Edit">
                       <span className="material-symbols-outlined text-[20px]">edit</span>

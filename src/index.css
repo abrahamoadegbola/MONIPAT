@@ -97,3 +97,48 @@ body {
 .styled-time-input::-webkit-calendar-picker-indicator:hover {
   opacity: 1;
 }
+
+/* Admin tables: on phones each row becomes a card. The first cell (name,
+   photo) spans the card; every other cell shows its column name on the
+   left (from data-label) and its value on the right. */
+@media (max-width: 767px) {
+  .admin-table thead {
+    display: none;
+  }
+  .admin-table,
+  .admin-table tbody,
+  .admin-table tr,
+  .admin-table td {
+    display: block;
+    width: 100%;
+  }
+  .admin-table tr {
+    padding: 14px 16px;
+  }
+  .admin-table td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 7px 0 !important;
+    text-align: right;
+    min-height: 36px;
+  }
+  .admin-table td:first-child {
+    display: block;
+    text-align: left;
+    padding-bottom: 10px !important;
+  }
+  .admin-table td[data-label]::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    text-align: left;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #717975; /* outline */
+  }
+  .admin-table td:first-child::before {
+    content: none;
+  }
+}

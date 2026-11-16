@@ -18,10 +18,8 @@ verify_jwt = true
 [functions.instagram-feed]
 verify_jwt = true
 
-[functions.google-reviews]
-verify_jwt = true
-
-# Admin panel Staff page - checks the caller is the super admin itself.
+# Admin panel Staff page - checks the caller is the super admin itself
+# (except "forgot", the sign-in page's password reset request).
 [functions.manage-staff]
 verify_jwt = true
 

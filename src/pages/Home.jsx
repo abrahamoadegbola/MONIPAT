@@ -534,7 +534,7 @@ export default function Home() {
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/25 md:bg-gradient-to-r md:from-transparent md:to-surface-container-lowest/0" />
                 </div>
-                <div className="md:w-1/2 p-10 md:p-14 flex flex-col justify-center">
+                <div className="md:w-1/2 p-6 sm:p-10 md:p-14 flex flex-col justify-center">
                   <span className="font-label-caps text-label-caps text-primary-container uppercase tracking-widest mb-4">Signature Treatment</span>
                   <h3 className="font-headline-md text-headline-md text-on-surface mb-4">{featured.name}</h3>
                   <p className="font-body-lg text-body-lg text-on-surface-variant mb-8">{featured.description}</p>
@@ -551,9 +551,10 @@ export default function Home() {
             </Reveal>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-gutter">
+          {/* Phones: a swipeable row with the next card peeking in. sm and up: a grid. */}
+          <div className="flex sm:grid sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-gutter overflow-x-auto sm:overflow-visible snap-x snap-mandatory sm:snap-none scroll-px-gutter -mx-gutter px-gutter sm:mx-0 sm:px-0 pb-2 sm:pb-0 hide-scrollbar">
             {rest.map((t, i) => (
-              <Reveal key={t.id} delay={0.08 * (i % 3)}>
+              <Reveal key={t.id} delay={0.08 * (i % 3)} className="w-[80%] flex-shrink-0 snap-start sm:w-auto">
                 <Link
                   to={`/book-consultation?treatment=${encodeURIComponent(t.id)}`}
                   className="group relative flex flex-col bg-surface-container-lowest border border-outline-variant/30 rounded-2xl overflow-hidden hover:shadow-xl hover:shadow-primary/5 transition-all duration-500 h-full"

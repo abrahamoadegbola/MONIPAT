@@ -7,11 +7,9 @@ import {
   CLINIC_MAPS_URL,
   CLINIC_WHATSAPP_URL,
 } from "../_shared/emailTemplate.ts";
-import { sendWhatsApp, isWhatsAppConfigured, CLINIC_WHATSAPP_NUMBER } from "../_shared/whatsapp.ts";
 import { supabaseAdmin } from "../_shared/supabaseAdmin.ts";
 
 const CLINIC_NOTIFY_EMAIL = Deno.env.get("CLINIC_NOTIFY_EMAIL");
-const WHATSAPP_BOOKING_TEMPLATE = Deno.env.get("WHATSAPP_BOOKING_TEMPLATE");
 
 // "2026-11-04" -> "Wednesday, 4 November 2026"; anything unparseable passes through.
 function formatDate(value?: string) {
@@ -36,18 +34,15 @@ function json(body: unknown, status = 200) {
   });
 }
 
-// Sends every notification for a new booking:
+// Sends the emails for a new booking:
 //   1. confirmation email to the patient
 //   2. notification email to the clinic (CLINIC_NOTIFY_EMAIL)
-//   3. WhatsApp alert to the clinic (CLINIC_WHATSAPP_NUMBER)
 //
 // The browser only sends the booking id. The booking itself is read here
 // with the service role key, so this endpoint can't be used to send mail
 // to arbitrary addresses, and `notified_at` stops it being re-triggered.
 //
-// Each channel succeeds or fails on its own - a missing WhatsApp setup
-// never stops the patient's email. Responds with
-// { email: { sent, error? }, whatsapp: { sent, error? } }.
+// Responds with { email: { sent, error? } }.
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -61,7 +56,7 @@ Deno.serve(async (req: Request) => {
     if (error) throw error;
     if (!booking) return json({ error: "Booking not found." }, 404);
     if (booking.notified_at) {
-      return json({ email: { sent: true, already: true }, whatsapp: { sent: true, already: true } });
+      return json({ email: { sent: true, already: true } });
     }
 
     const fieldRows: [string, string][] = [
@@ -136,35 +131,14 @@ Deno.serve(async (req: Request) => {
       await Promise.all(sends);
     })();
 
-    // --- WhatsApp alert to the clinic ---
-    // Template params, in order: name, category, date, time, phone, reference, doctor
-    const whatsappJob = (async () => {
-      if (!isWhatsAppConfigured()) throw new Error("WhatsApp is not configured.");
-      await sendWhatsApp({
-        to: CLINIC_WHATSAPP_NUMBER,
-        template: WHATSAPP_BOOKING_TEMPLATE,
-        params: [
-          booking.name,
-          booking.category,
-          formatDate(booking.date),
-          formatTime(booking.time),
-          booking.phone,
-          booking.id,
-          booking.doctor || "Any available",
-        ],
-        text: `📅 New booking request\n\n${textSummary}`,
-      });
-    })();
+    const emailResult = await emailJob.then(
+      () => ({ sent: true }),
+      (err: Error) => ({ sent: false, error: err.message })
+    );
+    const result = { email: emailResult };
+    if (!emailResult.sent) console.error("[send-booking-email] email failed:", emailResult.error);
 
-    const [emailResult, whatsappResult] = await Promise.allSettled([emailJob, whatsappJob]);
-    const outcome = (r: PromiseSettledResult<void>) =>
-      r.status === "fulfilled" ? { sent: true } : { sent: false, error: (r.reason as Error).message };
-
-    const result = { email: outcome(emailResult), whatsapp: outcome(whatsappResult) };
-    if (!result.email.sent) console.error("[send-booking-email] email failed:", result.email.error);
-    if (!result.whatsapp.sent) console.error("[send-booking-email] whatsapp failed:", result.whatsapp.error);
-
-    if (result.email.sent || result.whatsapp.sent) {
+    if (emailResult.sent) {
       const { error: markError } = await supabaseAdmin
         .from("bookings")
         .update({ notified_at: new Date().toISOString() })

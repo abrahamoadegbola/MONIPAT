@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAdminAuth } from "../../context/AdminAuthContext";
 import { supabase } from "../../lib/supabaseClient";
 import BUSINESS from "../../data/business";
@@ -9,9 +9,12 @@ const inputClass =
 
 // Where invitation and password-reset links land. supabase-js signs the
 // person in from the link itself; here they choose their password.
+// Signed-in staff also come here from "Change Password" (?change=1).
 export default function AcceptInvite() {
-  const { isAuthenticated, loading, user } = useAdminAuth();
+  const { isAuthenticated, isSuperAdmin, loading, user } = useAdminAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const isChange = searchParams.get("change") === "1";
   const [name, setName] = useState(user?.user_metadata?.name || "");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -20,7 +23,9 @@ export default function AcceptInvite() {
 
   // Expired or already-used links come back with the reason in the hash.
   const linkError = new URLSearchParams(window.location.hash.slice(1)).get("error_description");
-  const isNew = !user?.user_metadata?.password_set;
+  // The super admin's login was made in the Supabase dashboard, so it
+  // never had password_set; it isn't a first-time invite either.
+  const isNew = !isChange && !isSuperAdmin && !user?.user_metadata?.password_set;
 
   const submit = async (e) => {
     e.preventDefault();
@@ -45,9 +50,12 @@ export default function AcceptInvite() {
       <div className="text-center space-y-3">
         <span className="material-symbols-outlined text-[40px] text-outline">link_off</span>
         <p className="font-body-md text-body-md text-on-surface-variant">
-          {linkError ? `${linkError}.` : "This link has expired or has already been used."} Ask the clinic's super admin to
-          send you a new one from Admin → Staff.
+          {linkError ? `${linkError}.` : "This link has expired or has already been used."} Use{" "}
+          <b>Forgot password?</b> on the sign-in page to get a new one.
         </p>
+        <Link to="/admin/login" className="inline-block font-label-caps text-label-caps text-primary underline">
+          Go to sign in
+        </Link>
       </div>
     );
   } else {
@@ -84,6 +92,11 @@ export default function AcceptInvite() {
         >
           {saving ? "Saving…" : "Save password & continue"}
         </button>
+        {isChange && (
+          <Link to="/admin" className="block text-center font-label-caps text-label-caps text-on-surface-variant underline">
+            Cancel
+          </Link>
+        )}
       </form>
     );
   }

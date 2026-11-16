@@ -11,7 +11,7 @@ import BUSINESS from "../data/business";
 
 // Everything on this page comes from the clinic's own Instagram - real
 // patients, real reels - rather than stock "results". Filters map to the
-// tags useInstagramFeed / the instagram-feed function put on each post.
+// tags on each post in src/data/instagram.js.
 const FILTERS = [
   { label: "Everything", tag: null },
   { label: "Videos", tag: "reel" },

@@ -112,7 +112,7 @@ export default function AdminTreatments() {
       </div>
 
       <div className="bg-surface border border-outline-variant/30 rounded-xl overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="admin-table w-full text-sm">
           <thead>
             <tr className="text-left border-b border-outline-variant/30 font-label-caps text-label-caps text-outline uppercase">
               <th className="px-4 py-3">Treatment</th>
@@ -143,9 +143,9 @@ export default function AdminTreatments() {
                     </div>
                   </div>
                 </td>
-                <td className="px-4 py-3 text-on-surface-variant">{t.category}</td>
-                <td className="px-4 py-3 text-on-surface">{t.priceLabel || `AED ${t.priceFrom}`}</td>
-                <td className="px-4 py-3">
+                <td data-label="Category" className="px-4 py-3 text-on-surface-variant">{t.category}</td>
+                <td data-label="Price From (AED)" className="px-4 py-3 text-on-surface">{t.priceLabel || `AED ${t.priceFrom}`}</td>
+                <td data-label="Featured" className="px-4 py-3">
                   <button
                     onClick={() => updateTreatment(t.id, { featured: !t.featured }).catch((err) => alert(err.message))}
                     className={`px-3 py-1 rounded text-xs font-label-caps uppercase tracking-wide ${
@@ -155,7 +155,7 @@ export default function AdminTreatments() {
                     {t.featured ? "Featured" : "Standard"}
                   </button>
                 </td>
-                <td className="px-4 py-3">
+                <td data-label="Active" className="px-4 py-3">
                   <button
                     onClick={() => updateTreatment(t.id, { active: !(t.active !== false) }).catch((err) => alert(err.message))}
                     className={`px-3 py-1 rounded text-xs font-label-caps uppercase tracking-wide ${
@@ -165,7 +165,7 @@ export default function AdminTreatments() {
                     {t.active !== false ? "Active" : "Hidden"}
                   </button>
                 </td>
-                <td className="px-4 py-3">
+                <td data-label="Actions" className="px-4 py-3">
                   <div className="flex items-center gap-3">
                     <button onClick={() => openEdit(t)} className="text-primary hover:text-primary-container" title="Edit">
                       <span className="material-symbols-outlined text-[20px]">edit</span>

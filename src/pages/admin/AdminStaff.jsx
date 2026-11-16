@@ -158,7 +158,7 @@ export default function AdminStaff() {
         <p className="text-on-surface-variant font-body-md py-16 text-center">{error ? "" : "Loading…"}</p>
       ) : (
         <div className="bg-surface border border-outline-variant/30 rounded-xl overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="admin-table w-full text-sm">
             <thead>
               <tr className="text-left border-b border-outline-variant/30 font-label-caps text-label-caps text-outline uppercase">
                 <th className="px-4 py-3">Name</th>
@@ -178,15 +178,15 @@ export default function AdminStaff() {
                     </p>
                     <p className="text-xs text-on-surface-variant">{m.email}</p>
                   </td>
-                  <td className="px-4 py-3 text-on-surface-variant">{m.role === "super_admin" ? "Super admin" : "Staff"}</td>
-                  <td className="px-4 py-3">
+                  <td data-label="Role" className="px-4 py-3 text-on-surface-variant">{m.role === "super_admin" ? "Super admin" : "Staff"}</td>
+                  <td data-label="Status" className="px-4 py-3">
                     <span className={`px-2 py-1 rounded text-xs font-label-caps uppercase tracking-wide ${statusStyles[m.status]}`}>
                       {m.status === "active" ? "Active" : "Invited"}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-on-surface-variant">{formatDate(m.invitedAt)}</td>
-                  <td className="px-4 py-3 text-on-surface-variant">{formatDate(m.lastSignInAt)}</td>
-                  <td className="px-4 py-3">
+                  <td data-label="Added" className="px-4 py-3 text-on-surface-variant">{formatDate(m.invitedAt)}</td>
+                  <td data-label="Last sign-in" className="px-4 py-3 text-on-surface-variant">{formatDate(m.lastSignInAt)}</td>
+                  <td data-label="Actions" className="px-4 py-3">
                     {!m.isYou && (
                       <div className="flex gap-3">
                         <button

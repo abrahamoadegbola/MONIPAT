@@ -41,7 +41,7 @@ export default function AdminBookings() {
         <p className="text-on-surface-variant font-body-md py-16 text-center">No bookings found.</p>
       ) : (
         <div className="bg-surface border border-outline-variant/30 rounded-xl overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="admin-table w-full text-sm">
             <thead>
               <tr className="text-left border-b border-outline-variant/30 font-label-caps text-label-caps text-outline uppercase">
                 <th className="px-4 py-3">Client</th>
@@ -60,16 +60,16 @@ export default function AdminBookings() {
                     <p className="text-primary font-medium">{b.name}</p>
                     <p className="text-xs text-on-surface-variant">{b.id}</p>
                   </td>
-                  <td className="px-4 py-3 text-on-surface-variant">{b.category}</td>
-                  <td className="px-4 py-3 text-on-surface-variant">{b.doctor || "—"}</td>
-                  <td className="px-4 py-3 text-on-surface-variant">
+                  <td data-label="Category" className="px-4 py-3 text-on-surface-variant">{b.category}</td>
+                  <td data-label="Doctor" className="px-4 py-3 text-on-surface-variant">{b.doctor || "—"}</td>
+                  <td data-label="Date / Time" className="px-4 py-3 text-on-surface-variant">
                     {b.date} {b.time}
                   </td>
-                  <td className="px-4 py-3 text-on-surface-variant">
+                  <td data-label="Contact" className="px-4 py-3 text-on-surface-variant">
                     <p>{b.email}</p>
                     <p>{b.phone}</p>
                   </td>
-                  <td className="px-4 py-3">
+                  <td data-label="Status" className="px-4 py-3">
                     <StyledSelect
                       value={b.status}
                       onChange={(e) => updateBooking(b.id, { status: e.target.value }).catch((err) => alert(err.message))}
@@ -78,7 +78,7 @@ export default function AdminBookings() {
                       chevronClassName="text-[16px] text-current opacity-70"
                     />
                   </td>
-                  <td className="px-4 py-3">
+                  <td data-label="Actions" className="px-4 py-3">
                     <div className="flex items-center gap-3">
                       <a
                         href={buildWhatsAppLink(bookingWhatsAppMessage(b))}

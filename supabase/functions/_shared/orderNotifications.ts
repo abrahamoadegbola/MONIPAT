@@ -1,14 +1,12 @@
 // Notifications sent once an order is confirmed paid by Stripe: an order
-// confirmation to the shopper, plus an email and WhatsApp alert to the
-// clinic so someone can arrange delivery. Called only by whichever of
+// confirmation to the shopper, plus an email to the clinic so someone
+// can arrange delivery. Called only by whichever of
 // checkout-session-status / stripe-webhook actually flipped the order to
 // paid (see markOrderPaid), so each order is announced exactly once.
 import { sendMail, isMailerConfigured } from "./mailer.ts";
 import { renderEmailShell, renderFieldTable, renderButton, escapeHtml, CLINIC_WHATSAPP_URL } from "./emailTemplate.ts";
-import { sendWhatsApp, isWhatsAppConfigured, CLINIC_WHATSAPP_NUMBER } from "./whatsapp.ts";
 
 const CLINIC_NOTIFY_EMAIL = Deno.env.get("CLINIC_NOTIFY_EMAIL");
-const WHATSAPP_ORDER_TEMPLATE = Deno.env.get("WHATSAPP_ORDER_TEMPLATE");
 
 type OrderItem = { id: string; name: string; price: number; qty: number };
 type Order = {
@@ -96,18 +94,6 @@ export async function sendOrderPaidNotifications(order: Order) {
         })
       );
     }
-  }
-
-  if (isWhatsAppConfigured()) {
-    // Template params, in order: order id, customer name, total, phone, address
-    jobs.push(
-      sendWhatsApp({
-        to: CLINIC_WHATSAPP_NUMBER,
-        template: WHATSAPP_ORDER_TEMPLATE,
-        params: [order.id, customer.name || "-", `AED ${order.total}`, customer.phone || "-", customer.address || "-"],
-        text: `💳 Paid order ${order.id}\n\n${itemsText}\n\nTotal: AED ${order.total}\n${customer.name} · ${customer.phone}\n${customer.address}`,
-      })
-    );
   }
 
   const results = await Promise.allSettled(jobs);

@@ -38,10 +38,10 @@ export function getCheckoutSession(sessionId) {
   return invoke("checkout-session-status", { sessionId });
 }
 
-// Emails the patient a confirmation and notifies the clinic by email and
-// WhatsApp. Only the booking id is sent - the function loads the booking
-// itself, so it can't be used to send mail to arbitrary addresses.
-// Resolves to { email: { sent }, whatsapp: { sent } }.
+// Emails the patient a confirmation and notifies the clinic by email.
+// Only the booking id is sent - the function loads the booking itself,
+// so it can't be used to send mail to arbitrary addresses.
+// Resolves to { email: { sent } }.
 export function sendBookingNotifications(bookingId) {
   return invoke("send-booking-email", { id: bookingId });
 }
@@ -51,17 +51,20 @@ export function sendContactEmail(form) {
   return invoke("send-contact-email", form);
 }
 
-// Live @pearl_medicals posts and reels: { posts: [...] }.
+// Live @pearl_medicals posts and reels: { posts: [...] }. Needs the
+// instagram-feed function deployed and INSTAGRAM_ACCESS_TOKEN set; until
+// then the saved posts in src/data/instagram.js show instead.
 export function getInstagramFeed() {
   return invoke("instagram-feed", undefined, "GET");
-}
-
-// Live Google rating + latest reviews: { rating, userRatingCount, reviews: [...] }.
-export function getGoogleReviews() {
-  return invoke("google-reviews", undefined, "GET");
 }
 
 // Admin -> Staff (super admin only). action: "list" | "invite" | "resend" | "remove".
 export function manageStaff(action, payload = {}) {
   return invoke("manage-staff", { action, ...payload });
+}
+
+// "Forgot password?" on the sign-in page. Emails a reset link if the
+// address is on the staff list; answers the same either way.
+export function requestPasswordReset(email) {
+  return invoke("manage-staff", { action: "forgot", email });
 }

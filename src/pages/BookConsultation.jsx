@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { addBooking, getActiveTreatments } from "../lib/db";
@@ -84,7 +84,7 @@ export default function BookConsultation() {
   // that treatment is chosen for them and the booking opens on step 2.
   const requestedTreatmentId = searchParams.get("treatment");
 
-  const [treatments] = useDbCollection(getActiveTreatments);
+  const [treatments, { loading: treatmentsLoading }] = useDbCollection(getActiveTreatments);
   const choices = useMemo(
     () => (treatments.length ? [...treatments.map(treatmentChoice), GENERAL_CHOICE] : CATEGORIES),
     [treatments]
@@ -100,15 +100,28 @@ export default function BookConsultation() {
   const [booking, setBooking] = useState(null);
   const [emailStatus, setEmailStatus] = useState("idle"); // idle | sending | sent | failed
 
-  const preselected = useRef(false);
+  // The treatment from the link (?treatment=...) is applied once the
+  // treatments have loaded, and again whenever the link's treatment
+  // changes (clicking another treatment while already on this page).
+  // Until then the page shows a short loading state rather than step 1, so
+  // visitors never see the treatment picker flash up first.
+  const [appliedTreatmentId, setAppliedTreatmentId] = useState(null);
   useEffect(() => {
-    if (preselected.current || !requestedTreatmentId) return;
+    if (!requestedTreatmentId || appliedTreatmentId === requestedTreatmentId) return;
     const match = choices.find((c) => c.id === requestedTreatmentId);
-    if (!match) return;
-    preselected.current = true;
+    if (!match) {
+      // Unknown or inactive treatment: give up once loading is done and
+      // let them pick from step 1.
+      if (!treatmentsLoading) setAppliedTreatmentId(requestedTreatmentId);
+      return;
+    }
+    setAppliedTreatmentId(requestedTreatmentId);
     setCategory(match);
+    setDetails(initialDetails);
+    setBooking(null);
     setStep(2);
-  }, [choices, requestedTreatmentId]);
+  }, [choices, requestedTreatmentId, appliedTreatmentId, treatmentsLoading]);
+  const waitingForTreatment = Boolean(requestedTreatmentId) && appliedTreatmentId !== requestedTreatmentId;
 
   const handleChange = (e) => setDetails((d) => ({ ...d, [e.target.name]: e.target.value }));
 
@@ -157,7 +170,7 @@ export default function BookConsultation() {
       setBooking(record);
       setStep(4);
 
-      // Email to the patient + email/WhatsApp to the clinic, all server-side.
+      // Email to the patient and the clinic, sent server-side.
       // The booking is already saved either way, so this never blocks step 4.
       setEmailStatus("sending");
       sendBookingNotifications(record.id)
@@ -224,7 +237,7 @@ export default function BookConsultation() {
             style={{ width: `${Math.min(step, 3) * (100 / 3)}%` }}
           />
         </div>
-        {step === 1 && (
+        {step === 1 && !waitingForTreatment && (
           <p className="font-body-lg text-body-lg text-on-surface-variant max-w-2xl mx-auto">
             Choose the treatment you'd like to discuss. Your first consultation is complimentary, and nothing is
             booked in until you've spoken to a practitioner.
@@ -232,8 +245,15 @@ export default function BookConsultation() {
         )}
       </Reveal>
 
+      {waitingForTreatment && (
+        <div className="w-full max-w-3xl flex flex-col items-center gap-4 py-16 text-on-surface-variant" role="status">
+          <span className="w-8 h-8 rounded-full border-2 border-primary/20 border-t-primary animate-spin" aria-hidden="true" />
+          <p className="font-body-md text-body-md">Loading your treatment…</p>
+        </div>
+      )}
+
       <AnimatePresence mode="wait">
-      {step === 1 && (
+      {step === 1 && !waitingForTreatment && (
         <motion.div key="step-1" {...stepMotion} className="w-full max-w-5xl grid grid-cols-1 md:grid-cols-2 gap-gutter">
           {choices.map((cat, i) => (
             <Reveal key={cat.id} delay={0.05 * (i % 6)} as="div" className="h-full">

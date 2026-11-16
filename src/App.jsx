@@ -25,6 +25,7 @@ import AdminBookings from "./pages/admin/AdminBookings";
 import AdminOrders from "./pages/admin/AdminOrders";
 import AdminInventory from "./pages/admin/AdminInventory";
 import AdminTreatments from "./pages/admin/AdminTreatments";
+import AdminOffers from "./pages/admin/AdminOffers";
 import AdminStaff from "./pages/admin/AdminStaff";
 import AcceptInvite from "./pages/admin/AcceptInvite";
 
@@ -60,6 +61,7 @@ export default function App() {
         <Route path="orders" element={<AdminOrders />} />
         <Route path="inventory" element={<AdminInventory />} />
         <Route path="treatments" element={<AdminTreatments />} />
+        <Route path="offers" element={<AdminOffers />} />
         <Route path="staff" element={<AdminStaff />} />
       </Route>
     </Routes>

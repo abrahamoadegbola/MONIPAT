@@ -4,7 +4,9 @@ import { isMailerConfigured, sendMail } from "../_shared/mailer.ts";
 import { escapeHtml, renderButton, renderEmailShell } from "../_shared/emailTemplate.ts";
 
 // Staff management for the admin panel's Staff page. Only the super admin
-// (public.staff.role = 'super_admin') may call it. Actions:
+// (public.staff.role = 'super_admin') may call it, except "forgot", which
+// the sign-in page calls without a login. Actions:
+//   forgot  { email }        -> emails a reset link if the address is staff
 //   list                     -> { members: [...] }
 //   invite  { email, name }  -> creates the login, adds them to public.staff,
 //                               emails a "set your password" link
@@ -84,6 +86,33 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
+    const body = await req.json().catch(() => ({}));
+    // Supabase only follows redirects listed under Authentication -> URL
+    // Configuration, so a forged Origin header can't send links elsewhere.
+    const origin = CLIENT_URL || req.headers.get("origin") || "";
+    const redirectTo = `${origin.replace(/\/$/, "")}/admin/accept-invite`;
+
+    // "Forgot password?" on the sign-in page: no login needed. Emails a
+    // reset link only if the address is on the staff list, and answers the
+    // same either way so the form can't be used to discover who is staff.
+    if (body.action === "forgot") {
+      const email = String(body.email || "").trim().toLowerCase();
+      if (!EMAIL_RE.test(email)) return json({ error: "Enter a valid email address." }, 400);
+      if (!isMailerConfigured()) {
+        return json({ error: "Password reset emails aren't set up yet. Please contact your website support." }, 503);
+      }
+      const { data: member } = await supabaseAdmin.from("staff").select("email, name").eq("email", email).maybeSingle();
+      if (member) {
+        try {
+          const { link } = await setPasswordLink("recovery", member.email, redirectTo);
+          await emailLink(member.email, member.name, link, "", false);
+        } catch (err) {
+          console.error("[manage-staff] forgot-password email failed:", (err as Error).message);
+        }
+      }
+      return json({ sent: true });
+    }
+
     const jwt = req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "");
     const { data: auth } = await supabaseAdmin.auth.getUser(jwt);
     const caller = auth?.user;
@@ -92,9 +121,6 @@ Deno.serve(async (req: Request) => {
     const { data: me } = await supabaseAdmin.from("staff").select("role, name, email").eq("user_id", caller.id).maybeSingle();
     if (me?.role !== "super_admin") return json({ error: "Only the super admin can manage staff." }, 403);
 
-    const body = await req.json().catch(() => ({}));
-    const origin = CLIENT_URL || req.headers.get("origin") || "";
-    const redirectTo = `${origin.replace(/\/$/, "")}/admin/accept-invite`;
     const invitedBy = me.name || me.email || "The clinic";
 
     if (body.action === "list") {

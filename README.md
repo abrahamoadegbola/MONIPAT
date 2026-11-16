@@ -71,7 +71,7 @@ supabase login
 supabase link --project-ref your-project-ref
 ```
 
-Then deploy all eight functions:
+Then deploy all seven functions:
 
 ```bash
 supabase functions deploy create-checkout-session
@@ -80,7 +80,6 @@ supabase functions deploy send-booking-email
 supabase functions deploy send-contact-email
 supabase functions deploy stripe-webhook
 supabase functions deploy instagram-feed
-supabase functions deploy google-reviews
 supabase functions deploy manage-staff
 ```
 
@@ -131,7 +130,7 @@ only path for delayed payment methods and refunds):
   totals the cart shows. Earlier versions charged items only.
 - **Confirmation**: the order flips to `paid` exactly once (the success page
   and the webhook can't double-count stock), then the shopper gets an
-  order-confirmation email and the clinic gets an email + WhatsApp alert.
+  order-confirmation email and the clinic gets an email.
   Stripe also sends its own receipt.
 - **Statuses** (`failed`, `expired`, `refunded`) are set automatically from
   webhook events and show in **Admin → Orders**.
@@ -191,42 +190,21 @@ details) — edit the shell once and every email updates.
 > (The email shown *on* the site itself comes from `src/data/business.js`,
 > a separate thing to update too.)
 
-## 6. Booking notifications (email + WhatsApp)
+## 6. Booking notifications
 
 When a patient confirms a booking, `send-booking-email` runs server-side and:
-1. emails the **patient** a branded confirmation (with WhatsApp + directions buttons),
-2. emails the **clinic** (`CLINIC_NOTIFY_EMAIL`),
-3. sends a **WhatsApp alert** to the clinic's number (`CLINIC_WHATSAPP_NUMBER`).
+1. emails the **patient** a branded confirmation (with WhatsApp chat + directions buttons),
+2. emails the **clinic** (`CLINIC_NOTIFY_EMAIL`).
 
 The browser only sends the booking id; the function loads the booking
 itself, so it can't be abused to send email to arbitrary addresses, and
-`bookings.notified_at` stops repeats. Each channel works on its own:
-a missing WhatsApp setup never blocks the email.
+`bookings.notified_at` stops repeats.
 
-**WhatsApp alerts** use Meta's WhatsApp Cloud API, the only official way
-for a server to *send* WhatsApp messages:
-1. [developers.facebook.com](https://developers.facebook.com) → create an app → add **WhatsApp**.
-2. Add and verify the sending phone number. It must be a number that is
-   **not** already on the WhatsApp app (a second SIM or landline works);
-   alerts are delivered *to* the clinic's normal WhatsApp, +971 55 963 9972.
-3. Create a permanent token (Business Settings → System Users → generate
-   a token with `whatsapp_business_messaging`).
-4. ```bash
-   supabase secrets set WHATSAPP_TOKEN=EAAG...
-   supabase secrets set WHATSAPP_PHONE_NUMBER_ID=1234567890
-   supabase secrets set CLINIC_WHATSAPP_NUMBER=971559639972
-   ```
-5. **Recommended:** WhatsApp only delivers free-form text if the recipient
-   messaged the business number in the last 24h. For alerts that always
-   arrive, create a *Utility* message template in WhatsApp Manager and set
-   its name:
-   - `WHATSAPP_BOOKING_TEMPLATE`, with body variables in this order:
-     `{{1}}` name, `{{2}}` category, `{{3}}` date, `{{4}}` time, `{{5}}` phone, `{{6}}` reference, `{{7}}` doctor.
-     Example body: *New booking: {{1}} - {{2}} on {{3}} at {{4}}. Phone {{5}}. Ref {{6}}. Doctor: {{7}}.*
-   - `WHATSAPP_ORDER_TEMPLATE` (paid shop orders): `{{1}}` order id, `{{2}}` customer, `{{3}}` total, `{{4}}` phone, `{{5}}` address.
-
-The patient-facing "Confirm on WhatsApp" button on the booking screen
-still works as before, with no setup needed.
+There are no automatic WhatsApp alerts (they would need Meta's WhatsApp
+Cloud API, a second phone number and approved templates). WhatsApp is
+used only through ordinary `wa.me` chat links, which need no setup: the
+patient's "Confirm on WhatsApp" button, the shop's "Arrange Payment on
+WhatsApp" button, and the "WhatsApp the patient" buttons in the admin panel.
 
 ## 7. Instagram feed (gallery, results, facilities)
 
@@ -286,17 +264,11 @@ photos until at least three live posts carry a facilities tag.
 
 ## 8. Google reviews
 
-The Home page shows **real Google reviews**. Four are saved in
-`src/data/business.js` (copied verbatim from the listing). With an
-API key, the `google-reviews` function shows the live rating, review count
-and latest reviews instead (cached 6 hours):
-1. Google Cloud console → enable **Places API (New)** → create an API key
-   restricted to that API.
-2. `supabase secrets set GOOGLE_PLACES_API_KEY=AIza...`
-
-Google returns at most 5 reviews per place, so the section also links to
-**Read all reviews** and **Leave a review** on Google. The clinic's place ID
-(`ChIJickRNwBtXz4RtS60CfrdqnY`) is already set.
+The Home page shows **real Google reviews** saved in `src/data/business.js`
+(`testimonials`, copied verbatim from the listing). No Google API key is
+needed. The section links to **Read all reviews** and **Leave a review**
+on Google (place ID `ChIJickRNwBtXz4RtS60CfrdqnY`). Update the saved
+reviews by hand when good new ones come in.
 
 Every location mention on the site (the hero pill, the Facilities "Visit us"
 card, the FAQ, the footer and the contact page) opens the clinic's Google Maps
@@ -335,15 +307,8 @@ supabase secrets set SMTP_PASS=your-16-character-app-password
 supabase secrets set SMTP_FROM=youraddress@gmail.com      # optional, defaults to SMTP_USER
 supabase secrets set CLINIC_NOTIFY_EMAIL=info@pearlaestheticgp.com
 
-# WhatsApp alerts (optional)
-supabase secrets set WHATSAPP_TOKEN=EAAG...
-supabase secrets set WHATSAPP_PHONE_NUMBER_ID=1234567890
-supabase secrets set WHATSAPP_BOOKING_TEMPLATE=new_booking_alert   # recommended
-supabase secrets set WHATSAPP_ORDER_TEMPLATE=paid_order_alert      # recommended
-
-# Instagram + Google (optional)
+# Instagram sync
 supabase secrets set INSTAGRAM_ACCESS_TOKEN=IGAA...
-supabase secrets set GOOGLE_PLACES_API_KEY=AIza...
 ```
 
 Or all at once from a file: `supabase secrets set --env-file supabase/functions/.env`
@@ -437,8 +402,14 @@ everyone else is invited.
   opens `/admin/accept-invite`, where they choose their password. If email
   isn't configured, the Staff page shows the link to copy and send another
   way (e.g. WhatsApp).
-- **Forgotten passwords**: the super admin clicks **Reset password** next
-  to the person on the Staff page; they get a fresh link by email.
+- **Forgotten passwords**: anyone on the staff list (the super admin
+  too) clicks **Forgot password?** on the sign-in page and gets a reset
+  link by email (`manage-staff`, action `forgot`; needs Gmail set up). It
+  answers the same whether or not the email is staff, so it can't be used
+  to find out who works there. The super admin can also click **Reset
+  password** next to a team member on the Staff page.
+- **Changing your password**: **Change Password** in the admin menu
+  (key icon on mobile).
 - **Removing someone** deletes their login immediately.
 - Being signed in isn't enough: every admin policy checks
   `public.is_staff()`, so an account that isn't on the staff list sees
@@ -454,6 +425,9 @@ everyone else is invited.
   price, stock, description, image, active) for every product, plus
   add/delete. Status/active toggles and quick edit/delete stay inline in
   the table; click the pencil icon to open the full editor.
+- **Special Offers**: everything on `/offers` (`offers` table): name, label,
+  offer and original price, what's included, photo link, position,
+  highlight and visible/hidden. Changes show on the site straight away.
 - **Treatments**: same pattern — full edit modal (name, category,
   description, pricing, duration, icon, image, featured/active) for every
   treatment, plus add/delete. Controls what shows on Home, `/treatments`,
@@ -592,6 +566,6 @@ added (a bucket + upload UI) — happy to add that as a follow-up.
 - `src/pages/admin/` — admin login, accept-invite, layout, dashboard,
   bookings, orders, inventory, treatments, staff (super admin only)
 - `supabase/schema.sql` — run once in the SQL Editor (§1)
-- `supabase/functions/` — the eight Edge Functions (§3), plus `_shared/`
+- `supabase/functions/` — the seven Edge Functions (§3), plus `_shared/`
   for the CORS headers, Stripe client, Supabase admin client, mailer,
-  WhatsApp sender, order notifications, and the branded `emailTemplate.ts`
+  order notifications, and the branded `emailTemplate.ts`

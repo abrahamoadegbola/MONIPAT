@@ -26,8 +26,8 @@ const BUSINESS = {
   },
 
   google: {
-    // Place ID for the clinic's Google Business listing - used by the
-    // google-reviews Edge Function to pull live reviews from the Places API.
+    // Place ID for the clinic's Google Business listing - used for the
+    // "Read all reviews" and "Leave a review" links.
     placeId: "ChIJickRNwBtXz4RtS60CfrdqnY",
     reviewsUrl: "https://search.google.com/local/reviews?placeid=ChIJickRNwBtXz4RtS60CfrdqnY",
     writeReviewUrl: "https://search.google.com/local/writereview?placeid=ChIJickRNwBtXz4RtS60CfrdqnY",
@@ -85,9 +85,7 @@ const BUSINESS = {
   ],
 
   // Real Google reviews, copied verbatim from the clinic's Google Business
-  // listing. This is the fallback set - when the google-reviews Edge
-  // Function is configured (GOOGLE_PLACES_API_KEY), the site shows the
-  // live reviews from Google instead.
+  // listing. Shown on the Home page; update by hand when new ones come in.
   testimonials: [
     {
       quote:

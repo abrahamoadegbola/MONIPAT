@@ -105,6 +105,24 @@ alter table public.orders add constraint orders_payment_status_check
   check (payment_status in ('pending', 'paid', 'failed', 'expired', 'refunded'));
 
 -- ============================================================
+-- OFFERS (Special Offers page, managed in Admin -> Offers)
+-- ============================================================
+create table if not exists public.offers (
+  id text primary key,
+  name text not null,
+  tag text, -- small label on the photo, e.g. "Limited Time"
+  was_price numeric(10, 2), -- crossed-out price; empty = none shown
+  now_price numeric(10, 2) not null default 0,
+  includes jsonb not null default '[]'::jsonb, -- ["Signature HydraFacial", ...]
+  image text,
+  image_alt text,
+  featured boolean not null default false, -- gold border, highlighted
+  active boolean not null default true,
+  sort_order integer not null default 0,
+  created_at timestamptz not null default now()
+);
+
+-- ============================================================
 -- updated_at trigger for products
 -- ============================================================
 create or replace function public.set_updated_at()
@@ -210,13 +228,24 @@ alter table public.products enable row level security;
 alter table public.treatments enable row level security;
 alter table public.bookings enable row level security;
 alter table public.orders enable row level security;
+alter table public.offers enable row level security;
 
 -- Products: anyone can read active products (the public shop); only
 -- staff (see public.staff above) can see everything or write.
+-- Two separate read policies on purpose: visitors aren't allowed to call
+-- is_staff(), so a single "active or is_staff()" policy made every
+-- visitor's read fail with "permission denied for function is_staff".
 drop policy if exists "public can read active products" on public.products;
 create policy "public can read active products"
   on public.products for select
-  using (active = true or public.is_staff());
+  to anon, authenticated
+  using (active = true);
+
+drop policy if exists "staff can read all products" on public.products;
+create policy "staff can read all products"
+  on public.products for select
+  to authenticated
+  using (public.is_staff());
 
 drop policy if exists "admin can insert products" on public.products;
 create policy "admin can insert products"
@@ -242,7 +271,14 @@ create policy "admin can delete products"
 drop policy if exists "public can read active treatments" on public.treatments;
 create policy "public can read active treatments"
   on public.treatments for select
-  using (active = true or public.is_staff());
+  to anon, authenticated
+  using (active = true);
+
+drop policy if exists "staff can read all treatments" on public.treatments;
+create policy "staff can read all treatments"
+  on public.treatments for select
+  to authenticated
+  using (public.is_staff());
 
 drop policy if exists "admin can insert treatments" on public.treatments;
 create policy "admin can insert treatments"
@@ -261,6 +297,47 @@ create policy "admin can delete treatments"
   on public.treatments for delete
   to authenticated
   using (public.is_staff());
+
+-- Offers: visitors see active offers; staff see and manage all of them.
+drop policy if exists "public can read active offers" on public.offers;
+create policy "public can read active offers"
+  on public.offers for select
+  to anon, authenticated
+  using (active = true);
+
+drop policy if exists "staff can read all offers" on public.offers;
+create policy "staff can read all offers"
+  on public.offers for select
+  to authenticated
+  using (public.is_staff());
+
+drop policy if exists "admin can insert offers" on public.offers;
+create policy "admin can insert offers"
+  on public.offers for insert
+  to authenticated
+  with check (public.is_staff());
+
+drop policy if exists "admin can update offers" on public.offers;
+create policy "admin can update offers"
+  on public.offers for update
+  to authenticated
+  using (public.is_staff());
+
+drop policy if exists "admin can delete offers" on public.offers;
+create policy "admin can delete offers"
+  on public.offers for delete
+  to authenticated
+  using (public.is_staff());
+
+-- Live updates: edits in Admin -> Offers show on the site without a refresh.
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (select 1 from pg_publication_tables
+                     where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'offers') then
+    alter publication supabase_realtime add table public.offers;
+  end if;
+end $$;
 
 -- Bookings: anyone can create a booking (the public booking form), but
 -- only admins can read, update, or delete them - a patient shouldn't be
@@ -366,6 +443,20 @@ values
   ('laser-tightening', 'Laser & Tightening', 'Body', 'Laser hair removal and skin-tightening for smooth, firm skin.', 55, null, 'flare', 'https://images.unsplash.com/photo-1544717304-a2db4a7b16ee?auto=format&fit=crop&w=1000&h=1000&q=85', 30, false, true),
   ('iv-wellness', 'IV Wellness Drips', 'IV Therapy', 'Immunity, energy and glow infusions to restore vitality from within.', 700, null, 'vaccines', 'https://images.unsplash.com/photo-1516574187841-cb9cc2ca948b?auto=format&fit=crop&w=1000&h=1000&q=85', 60, false, true),
   ('general-medicine', 'General Medicine', 'GP', 'GP consultations, internal medicine, vitamin panels and health checks.', 0, 'Consultation complimentary', 'stethoscope', 'https://images.unsplash.com/photo-1758691462123-8a17ae95d203?auto=format&fit=crop&w=1000&h=1000&q=85', 30, false, true)
+on conflict (id) do nothing;
+
+-- Offers seeded once (on conflict do nothing), so edits and deletions
+-- made in Admin -> Offers are never undone by re-running this file.
+insert into public.offers (id, name, tag, was_price, now_price, includes, image, image_alt, featured, active, sort_order)
+values
+  ('radiance', 'Radiance Renewal Bundle', 'Limited Time', 850, 650,
+   '["Signature HydraFacial", "LED light therapy session", "Complimentary skincare consultation"]'::jsonb,
+   'https://images.unsplash.com/photo-1643684391140-c5056cfd3436?auto=format&fit=crop&w=1000&q=85',
+   'A treatment room at the clinic, prepared for a facial', false, true, 1),
+  ('sculpt', 'The Sculpt & Glow', 'Signature Package', 1200, 950,
+   '["Two areas of neuromodulator", "One syringe of premium dermal filler", "Post-care recovery kit"]'::jsonb,
+   'https://images.unsplash.com/photo-1731514771613-991a02407132?auto=format&fit=crop&w=1000&q=85',
+   'Premium skincare products arranged on a marble surface', true, true, 2)
 on conflict (id) do nothing;
 
 -- Content fixes for databases seeded before 2026-10-29. Each only touches
